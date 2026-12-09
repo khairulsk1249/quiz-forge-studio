@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizForge Studio — Text to Interactive Quiz & Social Cards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Noto Sans Devanagari', 'sans-serif'],
+            display: ['Space Grotesk', 'Noto Sans Devanagari', 'sans-serif'],
+          },
+          animation: {
+            'blob': 'blob 10s infinite',
+            'float': 'float 4s ease-in-out infinite',
+            'pop': 'pop 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+            'shake': 'shake 0.4s cubic-bezier(.36,.07,.19,.97) both',
+            'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+          },
+          keyframes: {
+            blob: {
+              '0%': { transform: 'translate(0px, 0px) scale(1)' },
+              '33%': { transform: 'translate(25px, -35px) scale(1.08)' },
+              '66%': { transform: 'translate(-20px, 20px) scale(0.95)' },
+              '100%': { transform: 'translate(0px, 0px) scale(1)' },
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-6px)' },
+            },
+            pop: {
+              '0%': { transform: 'scale(0.92)', opacity: '0' },
+              '100%': { transform: 'scale(1)', opacity: '1' },
+            },
+            shake: {
+              '10%, 90%': { transform: 'translate3d(-1px, 0, 0)' },
+              '20%, 80%': { transform: 'translate3d(2px, 0, 0)' },
+              '30%, 50%, 70%': { transform: 'translate3d(-4px, 0, 0)' },
+              '40%, 60%': { transform: 'translate3d(4px, 0, 0)' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(14px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbar & Glassmorphism Utilities */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(99, 102, 241, 0.7);
+    }
+
+    .glass-panel {
+      background: rgba(17, 24, 39, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.85));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .glass-card:hover {
+      border-color: rgba(129, 140, 248, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px -10px rgba(79, 70, 229, 0.25);
+    }
+
+    .option-btn {
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .option-btn:active {
+      transform: scale(0.985);
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen overflow-x-hidden selection:bg-indigo-500 selection:text-white">
+
+  <!-- Ambient Animated Background Blobs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+    <div class="absolute -top-24 -left-24 w-96 h-96 bg-indigo-600/20 rounded-full mix-blend-screen filter blur-3xl animate-blob"></div>
+    <div class="absolute top-1/3 -right-24 w-96 h-96 bg-fuchsia-600/15 rounded-full mix-blend-screen filter blur-3xl animate-blob" style="animation-delay: 2s;"></div>
+    <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-cyan-600/15 rounded-full mix-blend-screen filter blur-3xl animate-blob" style="animation-delay: 4s;"></div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Main App Wrapper -->
+  <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="glass-panel rounded-2xl px-4 sm:px-6 py-3.5 mb-6 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-white via-indigo-200 to-purple-200 bg-clip-text text-transparent">
+              QuizForge Studio
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              PRO
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Paste Text &rarr; Play Interactive Quiz &amp; Generate Social Cards</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Pills -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 w-full sm:w-auto justify-between sm:justify-start order-3 sm:order-2">
+        <button onclick="switchTab('studio')" id="tab-studio" class="tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/30">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span>1. Paste &amp; Edit</span>
+        </button>
+        <button onclick="switchTab('play')" id="tab-play" class="tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>2. Play Quiz</span>
+        </button>
+        <button onclick="switchTab('cards')" id="tab-cards" class="tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>3. Image Cards</span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Sound Toggle & Question Count Badge -->
+      <div class="flex items-center gap-2.5 order-2 sm:order-3">
+        <span id="question-count-badge" class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700/70 text-xs font-semibold text-indigo-300">
+          4 Questions
+        </span>
+        <button onclick="toggleSound()" id="sound-toggle-btn" title="Toggle Sound Effects" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-slate-200 transition-all">
+          <svg id="sound-on-icon" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="sound-off-icon" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: PASTE & EDIT STUDIO                                            -->
+    <!-- ===================================================================== -->
+    <main id="view-studio" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 animate-slide-up">
+
+      <!-- Left Column: Raw Quiz Text Paste Box -->
+      <section class="lg:col-span-5 flex flex-col gap-4">
+        <div class="glass-panel rounded-2xl p-5 flex flex-col h-full shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+                Paste Your Quiz Text
+              </h2>
+              <p class="text-xs text-slate-400">Auto-detects Q1/A/B/C/D, asterisks (*), checkmarks, or "Answer: B"</p>
+            </div>
+            <button onclick="clearRawText()" class="text-xs text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/80 transition">
+              Clear
+            </button>
+          </div>
+
+          <!-- Sample Presets Bar -->
+          <div class="flex flex-wrap items-center gap-1.5 mb-3">
+            <span class="text-[11px] font-medium text-slate-400 mr-1">Try Sample:</span>
+            <button onclick="loadPreset('hindi_emoji')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-pink-500/20 hover:bg-pink-500/30 text-pink-200 border border-pink-500/35 transition">
+              🇮🇳 Emoji Constitution
+            </button>
+            <button onclick="loadPreset('gk')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition">
+              World &amp; GK
+            </button>
+            <button onclick="loadPreset('tech')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-500/15 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 transition">
+              AI &amp; Tech
+            </button>
+            <button onclick="loadPreset('science')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition">
+              Space &amp; Science
+            </button>
+          </div>
+
+          <!-- Textarea Input -->
+          <textarea
+            id="raw-quiz-input"
+            rows="13"
+            placeholder="Paste your quiz text here... Example:
+
+1. Which planet is known as the Red Planet?
+A) Venus
+B) Mars *
+C) Jupiter
+D) Saturn
+Explanation: Iron oxide on Mars' surface gives it a reddish appearance."
+            class="w-full flex-1 bg-slate-900/90 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl p-4 text-sm text-slate-100 placeholder-slate-500 font-mono leading-relaxed resize-none outline-none transition"
+          ></textarea>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-2 gap-3 mt-4">
+            <button onclick="parseAndSync(true)" class="col-span-2 sm:col-span-1 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition transform active:scale-98">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Convert Quiz
+            </button>
+            <button onclick="switchTab('cards')" class="col-span-2 sm:col-span-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold text-sm flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              Generate Cards &rarr;
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Visual Structured Quiz Editor -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+        <div class="glass-panel rounded-2xl p-5 flex flex-col h-full shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+            <div class="flex-1 min-w-[200px]">
+              <label class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Quiz Title / Deck Header</label>
+              <input
+                type="text"
+                id="quiz-title-input"
+                value="Ultimate World & General Knowledge"
+                oninput="state.quizTitle = this.value"
+                class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-sm sm:text-base font-bold text-white outline-none transition"
+              />
+            </div>
+            <div class="flex items-center gap-2 self-end">
+              <button onclick="addNewQuestion()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                Add Question
+              </button>
+              <button onclick="switchTab('play')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition">
+                <span>Play Now</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Parsed Questions List -->
+          <div id="parsed-questions-list" class="space-y-4 max-h-[600px] overflow-y-auto pr-1">
+            <!-- Dynamically populated question cards -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: INTERACTIVE PLAYABLE QUIZ EXPERIENCE                           -->
+    <!-- ===================================================================== -->
+    <main id="view-play" class="hidden flex-1 flex flex-col items-center justify-center py-2 animate-slide-up">
+      <div class="w-full max-w-3xl">
+
+        <!-- Quiz Settings Bar (Before or During Play) -->
+        <div id="play-header-bar" class="glass-panel rounded-2xl p-4 mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span id="play-progress-text" class="text-xs sm:text-sm font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-3 py-1 rounded-full">
+              Question 1 / 4
+            </span>
+            <div id="streak-badge" class="hidden items-center gap-1 text-xs font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-3 py-1 rounded-full animate-pop">
+              <span>&#128293;</span>
+              <span id="streak-count">2</span> Streak!
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <!-- Timer Toggle -->
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
+              <input type="checkbox" id="timer-toggle" onchange="toggleTimerMode()" class="rounded bg-slate-800 border-slate-600 text-indigo-500 focus:ring-indigo-500">
+              <span>15s Timer</span>
+            </label>
+
+            <!-- Live Timer Pill -->
+            <div id="timer-pill" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-cyan-300">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span id="timer-seconds">15</span>s
+            </div>
+
+            <div class="text-xs sm:text-sm font-bold text-emerald-400">
+              Score: <span id="live-score">0</span>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="play-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-500 ease-out" style="width: 25%"></div>
+          </div>
+        </div>
+
+        <!-- Active Question Card -->
+        <div id="play-question-card" class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-700/60 relative overflow-hidden">
+          <div class="mb-6">
+            <span class="text-xs font-semibold uppercase tracking-widest text-indigo-400 block mb-2" id="play-deck-title">
+              Quiz Deck
+            </span>
+            <h2 id="play-question-text" class="font-display font-bold text-xl sm:text-2xl md:text-3xl text-white leading-snug">
+              Loading question...
+            </h2>
+          </div>
+
+          <!-- Options Grid -->
+          <div id="play-options-grid" class="grid grid-cols-1 gap-3.5">
+            <!-- Buttons injected dynamically -->
+          </div>
+
+          <!-- Instant Explanation Banner -->
+          <div id="play-explanation-box" class="hidden mt-6 p-4 rounded-2xl bg-indigo-950/70 border border-indigo-500/30 text-sm text-indigo-100 animate-pop">
+            <div class="flex items-start gap-3">
+              <span class="text-lg">&#128161;</span>
+              <div>
+                <p class="font-semibold text-indigo-300 text-xs uppercase tracking-wider mb-0.5">Did you know?</p>
+                <p id="play-explanation-text" class="text-slate-200 leading-relaxed"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Next Button Footer -->
+          <div class="mt-6 flex items-center justify-between">
+            <button onclick="restartQuiz()" class="text-xs text-slate-400 hover:text-white transition">
+              &#8635; Restart Quiz
+            </button>
+            <button id="play-next-btn" onclick="nextQuestion()" class="hidden px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 flex items-center gap-2 transition transform hover:scale-105">
+              <span>Next Question</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Final Results Summary Screen -->
+        <div id="play-results-card" class="hidden glass-panel rounded-3xl p-6 sm:p-10 text-center shadow-2xl border border-indigo-500/30 animate-pop">
+          <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-4xl shadow-xl shadow-amber-500/20 animate-float">
+            &#127942;
+          </div>
+          <h2 class="font-display font-bold text-2xl sm:text-4xl text-white mb-2">Quiz Completed!</h2>
+          <p id="result-subtitle" class="text-slate-300 text-sm sm:text-base mb-6">Outstanding performance! Here is how you scored:</p>
+
+          <!-- Stats Grid -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 max-w-lg mx-auto mb-8">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+              <div id="res-score" class="font-display font-bold text-2xl sm:text-3xl text-indigo-400">4/4</div>
+              <div class="text-xs text-slate-400 mt-1">Score</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+              <div id="res-accuracy" class="font-display font-bold text-2xl sm:text-3xl text-emerald-400">100%</div>
+              <div class="text-xs text-slate-400 mt-1">Accuracy</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+              <div id="res-streak" class="font-display font-bold text-2xl sm:text-3xl text-amber-400">4</div>
+              <div class="text-xs text-slate-400 mt-1">Best Streak</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button onclick="restartQuiz()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition">
+              Play Again
+            </button>
+            <button onclick="switchTab('cards')" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold text-sm transition">
+              Export Quiz as Image Cards
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: QUIZ IMAGE & SOCIAL CARD GENERATOR                             -->
+    <!-- ===================================================================== -->
+    <main id="view-cards" class="hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 animate-slide-up">
+
+      <!-- Left Controls Panel: Templates, Ratios, Branding -->
+      <section class="lg:col-span-4 flex flex-col gap-4">
+        <div class="glass-panel rounded-2xl p-5 shadow-xl space-y-5">
+          <div>
+            <h2 class="font-display font-bold text-lg text-white">Quiz Card Designer</h2>
+            <p class="text-xs text-slate-400">Customize &amp; export crisp PNG images for Instagram, YouTube &amp; X</p>
+          </div>
+
+          <!-- Select Question to Preview -->
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Select Question Slide</label>
+            <div class="flex items-center gap-2">
+              <button onclick="prevCardSlide()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white transition">
+                &larr;
+              </button>
+              <select id="card-question-select" onchange="selectCardSlide(parseInt(this.value))" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+                <!-- Populated dynamically -->
+              </select>
+              <button onclick="nextCardSlide()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white transition">
+                &rarr;
+              </button>
+            </div>
+          </div>
+
+          <!-- Visual Template Theme Picker -->
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Card Visual Theme</label>
+            <div class="grid grid-cols-2 gap-2.5" id="theme-picker-grid">
+              <button onclick="setCardTheme('cyber')" data-theme="cyber" class="theme-btn p-2.5 rounded-xl border-2 border-indigo-500 bg-slate-900/90 text-left transition flex items-center gap-2.5">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-600 to-fuchsia-500 shrink-0"></span>
+                <span class="text-xs font-semibold text-white">Neon Glass</span>
+              </button>
+              <button onclick="setCardTheme('sunset')" data-theme="sunset" class="theme-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-left transition flex items-center gap-2.5">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-rose-500 to-amber-500 shrink-0"></span>
+                <span class="text-xs font-semibold text-slate-300">Vibrant Sunset</span>
+              </button>
+              <button onclick="setCardTheme('emerald')" data-theme="emerald" class="theme-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-left transition flex items-center gap-2.5">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 shrink-0"></span>
+                <span class="text-xs font-semibold text-slate-300">Emerald Pro</span>
+              </button>
+              <button onclick="setCardTheme('editorial')" data-theme="editorial" class="theme-btn p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-left transition flex items-center gap-2.5">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-slate-100 to-slate-300 border border-slate-400 shrink-0"></span>
+                <span class="text-xs font-semibold text-slate-300">Clean Light</span>
+              </button>
+              <button onclick="setCardTheme('royal')" data-theme="royal" class="theme-btn col-span-2 p-2.5 rounded-xl border border-slate-700 bg-slate-900/90 text-left transition flex items-center gap-2.5">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 shrink-0"></span>
+                <span class="text-xs font-semibold text-slate-300">Royal Gold &amp; Obsidian</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Aspect Ratio Selector -->
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Aspect Ratio</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="setCardRatio('1:1')" id="ratio-1:1" class="ratio-btn py-2 px-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold border border-indigo-400 transition">
+                1:1 Post
+              </button>
+              <button onclick="setCardRatio('9:16')" id="ratio-9:16" class="ratio-btn py-2 px-2 rounded-xl bg-slate-900 text-slate-300 text-xs font-semibold border border-slate-700 hover:border-slate-500 transition">
+                9:16 Story
+              </button>
+              <button onclick="setCardRatio('16:9')" id="ratio-16:9" class="ratio-btn py-2 px-2 rounded-xl bg-slate-900 text-slate-300 text-xs font-semibold border border-slate-700 hover:border-slate-500 transition">
+                16:9 Wide
+              </button>
+            </div>
+          </div>
+
+          <!-- Toggles & Brand Watermark -->
+          <div class="space-y-3 pt-2 border-t border-slate-800">
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs font-medium text-slate-200">Highlight Correct Answer</span>
+              <input type="checkbox" id="card-show-answer" checked onchange="renderQuizCardCanvas()" class="w-4 h-4 rounded bg-slate-800 border-slate-600 text-indigo-500 focus:ring-indigo-500">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs font-medium text-slate-200">Show Explanation Note</span>
+              <input type="checkbox" id="card-show-explanation" checked onchange="renderQuizCardCanvas()" class="w-4 h-4 rounded bg-slate-800 border-slate-600 text-indigo-500 focus:ring-indigo-500">
+            </label>
+            <div>
+              <label class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Watermark / Handle</label>
+              <input
+                type="text"
+                id="card-watermark"
+                value="@QuizForgeStudio"
+                oninput="renderQuizCardCanvas()"
+                placeholder="@yourhandle"
+                class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-white outline-none transition"
+              />
+            </div>
+          </div>
+
+          <!-- Export / Download & Share Buttons -->
+          <div class="pt-2 space-y-2.5">
+            <button onclick="downloadCurrentCard()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition transform active:scale-98">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download High-Res PNG
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="shareCurrentCard()" class="py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                </svg>
+                Share Card
+              </button>
+              <button onclick="copyPublishPost()" class="py-2.5 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                <svg class="w-4 h-4 text-indigo-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                Copy Ready Post
+              </button>
+            </div>
+            <button onclick="downloadAllCardsBatch()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+              </svg>
+              Download All Slides (Batch PNGs)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Live High-DPI Canvas Preview -->
+      <section class="lg:col-span-8 flex flex-col">
+        <div class="glass-panel rounded-2xl p-4 sm:p-6 flex-1 flex flex-col items-center justify-center shadow-xl relative overflow-hidden">
+          <div class="w-full flex items-center justify-between mb-3 text-xs text-slate-400">
+            <span id="canvas-dimensions-label">Resolution: 1080 &times; 1080 px (HD PNG)</span>
+            <span class="text-indigo-300 font-medium">Live Studio Render</span>
+          </div>
+
+          <!-- Responsive Preview Container -->
+          <div class="w-full flex-1 flex items-center justify-center bg-slate-950/60 rounded-2xl p-4 border border-slate-800/80 min-h-[420px]">
+            <canvas id="quiz-card-canvas" class="max-w-full max-h-[560px] rounded-xl shadow-2xl transition-all duration-300"></canvas>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. APPLICATION STATE & PRESET QUIZZES
+    // =========================================================================
+    const PRESETS = {
+      hindi_emoji: {
+        title: "भारत का संविधान • Indian Polity Quiz",
+        footerPrompt: "👉🏻 Answer With Emoji's ✅",
+        raw: `*🪄Q. भारत के संविधान का जनक (Father of the Indian Constitution) किसे कहा जाता है?*
+
+❤️ डॉ. भीमराव अंबेडकर
+🙏 डॉ. राजेंद्र प्रसाद
+👍 जवाहरलाल नेहरू
+😮 सरदार वल्लभभाई पटेल
+
+_________________________________
+*👉🏻 Answer With Emoji's ✅*`
+      },
+      gk: {
+        title: "Ultimate World & General Knowledge",
+        footerPrompt: "💬 Comment your answer below!",
+        raw: `1. Which country is home to the ancient city of Petra, carved directly into rose-red sandstone cliffs?
+A) Egypt
+B) Jordan *
+C) Morocco
+D) Peru
+Explanation: Petra is a famous archaeological site in Jordan's southwestern desert dating back to around 300 B.C.
+
+2. What is the smallest sovereign state in the world by both area and population?
+A) Monaco
+B) San Marino
+C) Vatican City *
+D) Liechtenstein
+Explanation: Vatican City covers just 0.49 square kilometers inside Rome, Italy.
+
+3. Which ocean is the deepest on Earth, containing the Mariana Trench?
+A) Atlantic Ocean
+B) Indian Ocean
+C) Arctic Ocean
+D) Pacific Ocean *
+Explanation: The Challenger Deep in the Pacific Ocean reaches nearly 11,000 meters below sea level.
+
+4. Who painted the famous ceiling of the Sistine Chapel in Vatican City?
+A) Leonardo da Vinci
+B) Raphael
+C) Michelangelo *
+D) Donatello
+Explanation: Michelangelo painted the Sistine Chapel ceiling between 1508 and 1512.`
+      },
+      tech: {
+        title: "AI & Modern Technology Trivia",
+        raw: `1. What does "GPT" stand for in Generative AI models?
+A) General Processing Terminal
+B) Generative Pre-trained Transformer *
+C) Global Parallel Tensor
+D) Guided Predictive Text
+Explanation: GPT stands for Generative Pre-trained Transformer, a neural network architecture introduced in 2017.
+
+2. Which programming language is primarily used for styling web pages?
+A) Python
+B) HTML
+C) CSS *
+D) C++
+Explanation: Cascading Style Sheets (CSS) controls layout, colors, fonts, and responsive animations on the web.
+
+3. What unit measures the frequency of a computer processor's clock speed?
+A) Gigabytes (GB)
+B) Gigahertz (GHz) *
+C) Terabits (Tb)
+D) Lumens (lm)
+Explanation: Gigahertz (GHz) represents billions of clock cycles per second.
+
+4. Which protocol secures HTTP traffic using TLS encryption?
+A) FTP
+B) SMTP
+C) HTTPS *
+D) SSH
+Explanation: HTTPS encrypts data exchanged between your browser and a website.`
+      },
+      science: {
+        title: "Space & Wonders of Science",
+        footerPrompt: "🚀 Drop your answer in the comments!",
+        raw: `1. Which planet in our solar system has the shortest day, rotating once every 10 hours?
+A) Mercury
+B) Jupiter *
+C) Mars
+D) Neptune
+Explanation: Despite being the largest planet, Jupiter spins fastest, completing a rotation in under 10 hours.
+
+2. What is the chemical symbol for Gold on the periodic table?
+A) Go
+B) Gd
+C) Au *
+D) Ag
+Explanation: Au comes from the Latin word for gold, "aurum".
+
+3. Approximately how long does it take sunlight to travel from the Sun to Earth?
+A) 8 seconds
+B) 8 minutes *
+C) 8 hours
+D) 8 days
+Explanation: Light travels at ~300,000 km/s, covering the 150 million km distance in about 8 minutes and 20 seconds.
+
+4. What powerhouse organelle generates most of a eukaryotic cell's ATP energy?
+A) Ribosome
+B) Nucleus
+C) Mitochondria *
+D) Golgi Apparatus
+Explanation: Mitochondria convert nutrients into usable cellular energy (ATP).`
+      }
+    };
+
+    const state = {
+      activeTab: 'studio',
+      quizTitle: PRESETS.hindi_emoji.title,
+      footerPrompt: PRESETS.hindi_emoji.footerPrompt,
+      questions: [],
+      soundEnabled: true,
+      // Play State
+      playIndex: 0,
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      answeredCurrent: false,
+      timerEnabled: false,
+      timeLeft: 15,
+      timerInterval: null,
+      // Card Generator State
+      cardSlideIndex: 0,
+      cardTheme: 'cyber',
+      cardRatio: '1:1',
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO SYNTHESIZER ENGINE & SOUND TOGGLE
+    // =========================================================================
+    const AudioEngine = {
+      ctx: null,
+      getContext() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        } catch (e) {
+          return null;
+        }
+      },
+      playTone(freq, duration = 0.12, type = 'sine', volume = 0.12, delay = 0) {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const startTime = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.02);
+        } catch (e) {
+          // Ignore audio playback errors if blocked by browser policy
+        }
+      },
+      click() {
+        this.playTone(620, 0.06, 'triangle', 0.08, 0);
+      },
+      correct() {
+        this.playTone(523.25, 0.12, 'sine', 0.12, 0);
+        this.playTone(659.25, 0.12, 'sine', 0.12, 0.09);
+        this.playTone(783.99, 0.2, 'sine', 0.14, 0.18);
+      },
+      wrong() {
+        this.playTone(260, 0.16, 'sawtooth', 0.09, 0);
+        this.playTone(195, 0.22, 'sawtooth', 0.09, 0.12);
+      },
+      fanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          this.playTone(n, 0.18, 'triangle', 0.13, i * 0.11);
+        });
+      }
+    };
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const onIcon = document.getElementById('sound-on-icon');
+      const offIcon = document.getElementById('sound-off-icon');
+      if (state.soundEnabled) {
+        onIcon.classList.remove('hidden');
+        offIcon.classList.add('hidden');
+        AudioEngine.click();
+        showToast('Sound effects enabled', 'info');
+      } else {
+        onIcon.classList.add('hidden');
+        offIcon.classList.remove('hidden');
+        showToast('Sound effects muted', 'info');
+      }
+    }
+
+    // =========================================================================
+    // 3. SMART HEURISTIC QUIZ TEXT PARSER (EMOJI OPTIONS + BILINGUAL SUPPORT)
+    // =========================================================================
+    const EMOJI_START_REGEX = /^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}]+)\s*(.*)$/u;
+    const EMOJI_ONLY_REGEX = /^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\s*_*👉🏻✅✔✓-]+$/u;
+
+    function extractLeadingEmoji(text) {
+      const cleaned = text.replace(/^\*+|\*+$/g, '').trim();
+      const match = cleaned.match(EMOJI_START_REGEX);
+      if (match) {
+        const emojiPart = cleaned.slice(0, cleaned.length - match[1].length).trim();
+        const labelPart = match[1].trim();
+        return {
+          emoji: emojiPart || null,
+          text: labelPart || cleaned
+        };
+      }
+      return { emoji: null, text: cleaned };
+    }
+
+    function cleanDecorativeWrappers(line) {
+      return line
+        .replace(/^[_~\-=*•·]+|[_~\-=*•·]+$/g, '')
+        .trim();
+    }
+
+    function parseQuizText(rawText) {
+      const lines = rawText
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 0 && !/^[_~\-=*]{3,}$/.test(l));
+
+      const parsedQuestions = [];
+      let currentQ = null;
+      let detectedFooter = '';
+
+      // Regex patterns
+      const optionRegex = /^(?:[\(\[]?([A-Da-d1-4])[\)\.\:\-\]]|\-\s+|\*\s+)\s*(.+)$/;
+      const answerLineRegex = /^(?:[\*_\s]*)(?:ans(?:wer)?|correct(?:\s+answer)?|उत्तर)\s*[\:\-\=]\s*(.+)$/i;
+      const explanationRegex = /^(?:[\*_\s]*)(?:exp(?:lanation)?|note|hint|व्याख्या)\s*[\:\-\=]\s*(.+)$/i;
+      const questionPrefixRegex = /^(?:[\*🪄✨🔥💡❓\s]*)?(?:Q(?:uestion)?\s*[\.\:\)\-]|\d+[\.\:\)\-]|प्रश्न\s*\d*[\.\:\)\-]?)\s*(.+)$/i;
+      const ctaFooterRegex = /(?:answer\s+with|comment\s+your|reply\s+with|drop\s+your|guess\s+the|उत्तर\s+दें|कमेंट\s+करें)/i;
+
+      const commitCurrent = () => {
+        if (currentQ && currentQ.question) {
+          while (currentQ.options.length < 4) {
+            const idx = currentQ.options.length;
+            currentQ.options.push(`Option ${String.fromCharCode(65 + idx)}`);
+            currentQ.optionEmojis.push(String.fromCharCode(65 + idx));
+          }
+          if (currentQ.correctIndex < 0 || currentQ.correctIndex >= currentQ.options.length) {
+            currentQ.correctIndex = 0;
+          }
+          parsedQuestions.push(currentQ);
+        }
+      };
+
+      const addOptionToCurrent = (rawOptText, fallbackLetter) => {
+        let optText = rawOptText.trim();
+        let isCorrect = false;
+
+        if (/(\*|\(correct\)|\[correct\]|✅|✓|✔)$/i.test(optText) || /^\*/.test(optText)) {
+          isCorrect = true;
+          optText = optText.replace(/^[\*\s]+|(\*|\(correct\)|\[correct\]|✅|✓|✔)+$/gi, '').trim();
+        }
+
+        const extracted = extractLeadingEmoji(optText);
+        if (isCorrect) {
+          currentQ.correctIndex = currentQ.options.length;
+        }
+        currentQ.options.push(extracted.text);
+        currentQ.optionEmojis.push(extracted.emoji || fallbackLetter);
+      };
+
+      for (let line of lines) {
+        const strippedDecor = cleanDecorativeWrappers(line);
+        if (!strippedDecor) continue;
+
+        // Check Footer CTA lines (e.g., "*👉🏻 Answer With Emoji's ✅*")
+        if (ctaFooterRegex.test(line)) {
+          detectedFooter = strippedDecor;
+          continue;
+        }
+
+        // Check Explanation line
+        const expMatch = strippedDecor.match(explanationRegex);
+        if (expMatch && currentQ) {
+          currentQ.explanation = cleanDecorativeWrappers(expMatch[1]);
+          continue;
+        }
+
+        // Check explicit "Answer: ❤️" or "Answer: B" line
+        const ansMatch = strippedDecor.match(answerLineRegex);
+        if (ansMatch && currentQ) {
+          const token = cleanDecorativeWrappers(ansMatch[1]).trim();
+          const upperToken = token.toUpperCase();
+          if (['A', 'B', 'C', 'D'].includes(upperToken)) {
+            currentQ.correctIndex = upperToken.charCodeAt(0) - 65;
+          } else if (['1', '2', '3', '4'].includes(upperToken)) {
+            currentQ.correctIndex = parseInt(upperToken, 10) - 1;
+          } else {
+            const matchedEmojiIdx = currentQ.optionEmojis.findIndex(em => token.includes(em));
+            if (matchedEmojiIdx !== -1) {
+              currentQ.correctIndex = matchedEmojiIdx;
+            }
+          }
+          continue;
+        }
+
+        // Check standard letter/number option (A) ..., 1. ...)
+        const optMatch = line.match(optionRegex);
+        const isNumberedQuestion = questionPrefixRegex.test(line) && (!currentQ || currentQ.options.length >= 2);
+
+        if (optMatch && currentQ && !isNumberedQuestion && currentQ.options.length < 6) {
+          const fallbackLetter = String.fromCharCode(65 + currentQ.options.length);
+          addOptionToCurrent(optMatch[2], fallbackLetter);
+          continue;
+        }
+
+        // Check Emoji-led option line (e.g., "❤️ डॉ. भीमराव अंबेडकर")
+        const emojiLeading = extractLeadingEmoji(line);
+        const hasEmojiLead = Boolean(emojiLeading.emoji) &&
+          currentQ &&
+          currentQ.options.length < 6 &&
+          !/^(?:Q(?:uestion)?\s*[\.\:\)\-]|\d+[\.\:\)\-]|प्रश्न)/i.test(emojiLeading.text);
+
+        if (hasEmojiLead) {
+          addOptionToCurrent(line, String.fromCharCode(65 + currentQ.options.length));
+          continue;
+        }
+
+        // Otherwise treat as a new Question line
+        commitCurrent();
+        const qMatch = line.match(questionPrefixRegex);
+        let cleanQuestion = qMatch ? qMatch[1].trim() : line.replace(/^Q[\.\:\-]\s*/i, '').trim();
+        cleanQuestion = cleanDecorativeWrappers(cleanQuestion);
+
+        currentQ = {
+          id: 'q_' + Math.random().toString(36).slice(2, 9),
+          question: cleanQuestion,
+          options: [],
+          optionEmojis: [],
+          correctIndex: 0,
+          explanation: ''
+        };
+      }
+
+      commitCurrent();
+      if (detectedFooter) {
+        state.footerPrompt = detectedFooter;
+      }
+      return parsedQuestions;
+    }
+
+    function parseAndSync(notify = false) {
+      const raw = document.getElementById('raw-quiz-input').value;
+      const results = parseQuizText(raw);
+
+      if (results.length === 0) {
+        if (notify) showToast('Could not detect any questions. Try loading a sample!', 'error');
+        return;
+      }
+
+      state.questions = results;
+      state.cardSlideIndex = 0;
+      renderEditorList();
+      updateQuestionCountBadge();
+      populateCardSelect();
+      renderQuizCardCanvas();
+
+      if (notify) {
+        AudioEngine.correct();
+        showToast(`Converted ${results.length} question${results.length > 1 ? 's' : ''} into interactive quiz & cards!`, 'success');
+      }
+    }
+
+    function loadPreset(key) {
+      AudioEngine.click();
+      const preset = PRESETS[key];
+      if (!preset) return;
+      state.quizTitle = preset.title;
+      document.getElementById('quiz-title-input').value = preset.title;
+      document.getElementById('raw-quiz-input').value = preset.raw;
+      parseAndSync(true);
+    }
+
+    function clearRawText() {
+      AudioEngine.click();
+      document.getElementById('raw-quiz-input').value = '';
+      showToast('Input box cleared', 'info');
+    }
+
+    function updateQuestionCountBadge() {
+      const count = state.questions.length;
+      document.getElementById('question-count-badge').textContent = `${count} Question${count === 1 ? '' : 's'}`;
+    }
+
+    // =========================================================================
+    // 4. VISUAL STRUCTURED QUIZ EDITOR
+    // =========================================================================
+    function renderEditorList() {
+      const container = document.getElementById('parsed-questions-list');
+      container.innerHTML = '';
+
+      state.questions.forEach((q, qIdx) => {
+        const card = document.createElement('div');
+        card.className = 'glass-card rounded-2xl p-4 space-y-3';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const optionsHtml = q.options.slice(0, 4).map((opt, oIdx) => {
+          const isCorrect = q.correctIndex === oIdx;
+          return `
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="setCorrectOption(${qIdx}, ${oIdx})"
+                title="Mark as Correct Answer"
+                class="w-8 h-8 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition ${
+                  isCorrect
+                    ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                    : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
+                }"
+              >
+                ${letters[oIdx]}
+              </button>
+              <input
+                type="text"
+                value="${escapeHtml(opt)}"
+                oninput="updateOptionText(${qIdx}, ${oIdx}, this.value)"
+                class="flex-1 bg-slate-900/90 border ${
+                  isCorrect ? 'border-emerald-500/50 text-emerald-100' : 'border-slate-700/70 text-slate-200'
+                } rounded-lg px-3 py-1.5 text-xs sm:text-sm outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+          `;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-bold shrink-0">
+              Q${qIdx + 1}
+            </span>
+            <input
+              type="text"
+              value="${escapeHtml(q.question)}"
+              oninput="updateQuestionText(${qIdx}, this.value)"
+              class="flex-1 bg-transparent border-b border-slate-700/80 focus:border-indigo-500 pb-1 text-sm sm:text-base font-semibold text-white outline-none"
+            />
+            <button onclick="deleteQuestion(${qIdx})" title="Delete Question" class="text-slate-500 hover:text-rose-400 p-1 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            ${optionsHtml}
+          </div>
+
+          <div class="pt-1">
+            <input
+              type="text"
+              placeholder="Optional explanation shown after answering..."
+              value="${escapeHtml(q.explanation || '')}"
+              oninput="updateExplanationText(${qIdx}, this.value)"
+              class="w-full bg-slate-950/60 border border-slate-800 focus:border-indigo-500/60 rounded-lg px-3 py-1.5 text-xs text-slate-300 placeholder-slate-500 outline-none"
+            />
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateQuestionText(qIdx, val) {
+      state.questions[qIdx].question = val;
+      populateCardSelect();
+      renderQuizCardCanvas();
+    }
+
+    function updateOptionText(qIdx, oIdx, val) {
+      state.questions[qIdx].options[oIdx] = val;
+      renderQuizCardCanvas();
+    }
+
+    function updateExplanationText(qIdx, val) {
+      state.questions[qIdx].explanation = val;
+      renderQuizCardCanvas();
+    }
+
+    function setCorrectOption(qIdx, oIdx) {
+      AudioEngine.click();
+      state.questions[qIdx].correctIndex = oIdx;
+      renderEditorList();
+      renderQuizCardCanvas();
+    }
+
+    function deleteQuestion(qIdx) {
+      if (state.questions.length <= 1) {
+        showToast('At least 1 question is required.', 'error');
+        return;
+      }
+      AudioEngine.click();
+      state.questions.splice(qIdx, 1);
+      if (state.cardSlideIndex >= state.questions.length) {
+        state.cardSlideIndex = state.questions.length - 1;
+      }
+      renderEditorList();
+      updateQuestionCountBadge();
+      populateCardSelect();
+      renderQuizCardCanvas();
+    }
+
+    function addNewQuestion() {
+      AudioEngine.click();
+      state.questions.push({
+        id: 'q_' + Math.random().toString(36).slice(2, 9),
+        question: 'New Question — Click to edit text?',
+        options: ['First Choice', 'Second Choice', 'Third Choice', 'Fourth Choice'],
+        optionEmojis: ['❤️', '🙏', '👍', '😮'],
+        correctIndex: 0,
+        explanation: ''
+      });
+      renderEditorList();
+      updateQuestionCountBadge();
+      populateCardSelect();
+      showToast('Added new question slide', 'success');
+    }
+
+    // =========================================================================
+    // 5. TAB NAVIGATION
+    // =========================================================================
+    function switchTab(tabName) {
+      AudioEngine.click();
+      state.activeTab = tabName;
+
+      // Update Tab Buttons
+      ['studio', 'play', 'cards'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const view = document.getElementById(`view-${t}`);
+        if (t === tabName) {
+          btn.className = 'tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/30';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'tab-btn flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all';
+          view.classList.add('hidden');
+        }
+      });
+
+      if (tabName === 'play') {
+        restartQuiz();
+      } else {
+        stopTimer();
+      }
+
+      if (tabName === 'cards') {
+        populateCardSelect();
+        renderQuizCardCanvas();
+      }
+    }
+
+    // =========================================================================
+    // 6. INTERACTIVE PLAYABLE QUIZ ENGINE
+    // =========================================================================
+    function restartQuiz() {
+      stopTimer();
+      state.playIndex = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.answeredCurrent = false;
+
+      document.getElementById('play-question-card').classList.remove('hidden');
+      document.getElementById('play-header-bar').classList.remove('hidden');
+      document.getElementById('play-results-card').classList.add('hidden');
+
+      renderPlayQuestion();
+    }
+
+    function renderPlayQuestion() {
+      const total = state.questions.length;
+      const q = state.questions[state.playIndex];
+      state.answeredCurrent = false;
+
+      // Update Header
+      document.getElementById('play-deck-title').textContent = state.quizTitle;
+      document.getElementById('play-progress-text').textContent = `Question ${state.playIndex + 1} / ${total}`;
+      document.getElementById('live-score').textContent = state.score;
+      document.getElementById('play-progress-bar').style.width = `${((state.playIndex + 1) / total) * 100}%`;
+
+      const streakBadge = document.getElementById('streak-badge');
+      if (state.streak >= 2) {
+        streakBadge.classList.remove('hidden');
+        streakBadge.classList.add('flex');
+        document.getElementById('streak-count').textContent = state.streak;
+      } else {
+        streakBadge.classList.add('hidden');
+        streakBadge.classList.remove('flex');
+      }
+
+      // Render Question & Options
+      const qEl = document.getElementById('play-question-text');
+      qEl.textContent = q.question;
+      qEl.classList.remove('animate-pop');
+      void qEl.offsetWidth;
+      qEl.classList.add('animate-pop');
+
+      const grid = document.getElementById('play-options-grid');
+      grid.innerHTML = '';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      q.options.slice(0, 4).forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => handleOptionSelect(idx);
+        btn.className = 'option-btn w-full text-left p-4 rounded-2xl bg-slate-900/85 hover:bg-slate-800/95 border border-slate-700/80 hover:border-indigo-500/60 flex items-center gap-4 group';
+        btn.innerHTML = `
+          <span class="w-9 h-9 rounded-xl bg-slate-800 group-hover:bg-indigo-600 text-slate-300 group-hover:text-white font-display font-bold text-sm flex items-center justify-center shrink-0 transition">
+            ${letters[idx]}
+          </span>
+          <span class="text-sm sm:text-base font-medium text-slate-100 flex-1">${escapeHtml(optText)}</span>
+          <span class="status-icon text-lg hidden"></span>
+        `;
+        grid.appendChild(btn);
+      });
+
+      document.getElementById('play-explanation-box').classList.add('hidden');
+      document.getElementById('play-next-btn').classList.add('hidden');
+
+      if (state.timerEnabled) {
+        startTimer();
+      }
+    }
+
+    function handleOptionSelect(selectedIdx) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+      stopTimer();
+
+      const q = state.questions[state.playIndex];
+      const isCorrect = selectedIdx === q.correctIndex;
+      const buttons = document.getElementById('play-options-grid').children;
+
+      if (isCorrect) {
+        state.score += 100;
+        state.streak += 1;
+        if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+        AudioEngine.correct();
+      } else {
+        state.streak = 0;
+        AudioEngine.wrong();
+      }
+
+      document.getElementById('live-score').textContent = state.score;
+
+      // Style all buttons
+      Array.from(buttons).forEach((btn, idx) => {
+        btn.disabled = true;
+        const iconSpan = btn.querySelector('.status-icon');
+        iconSpan.classList.remove('hidden');
+
+        if (idx === q.correctIndex) {
+          btn.className = 'option-btn w-full text-left p-4 rounded-2xl bg-emerald-950/80 border-2 border-emerald-500 flex items-center gap-4 shadow-lg shadow-emerald-500/15 animate-pop';
+          btn.querySelector('span:first-child').className = 'w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-display font-bold text-sm flex items-center justify-center shrink-0';
+          iconSpan.innerHTML = '&#10004;';
+          iconSpan.classList.add('text-emerald-400');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.className = 'option-btn w-full text-left p-4 rounded-2xl bg-rose-950/80 border-2 border-rose-500 flex items-center gap-4 animate-shake';
+          btn.querySelector('span:first-child').className = 'w-9 h-9 rounded-xl bg-rose-500 text-white font-display font-bold text-sm flex items-center justify-center shrink-0';
+          iconSpan.innerHTML = '&#10006;';
+          iconSpan.classList.add('text-rose-400');
+        } else {
+          btn.classList.add('opacity-45');
+        }
+      });
+
+      // Show explanation if available
+      if (q.explanation && q.explanation.trim().length > 0) {
+        document.getElementById('play-explanation-text').textContent = q.explanation;
+        document.getElementById('play-explanation-box').classList.remove('hidden');
+      }
+
+      // Show Next / Finish button
+      const nextBtn = document.getElementById('play-next-btn');
+      nextBtn.classList.remove('hidden');
+      nextBtn.querySelector('span').textContent =
+        state.playIndex === state.questions.length - 1 ? 'See Results' : 'Next Question';
+    }
+
+    function nextQuestion() {
+      AudioEngine.click();
+      if (state.playIndex < state.questions.length - 1) {
+        state.playIndex++;
+        renderPlayQuestion();
+      } else {
+        showFinalResults();
+      }
+    }
+
+    function showFinalResults() {
+      stopTimer();
+      document.getElementById('play-question-card').classList.add('hidden');
+      document.getElementById('play-header-bar').classList.add('hidden');
+      document.getElementById('play-results-card').classList.remove('hidden');
+
+      const total = state.questions.length;
+      const correctCount = Math.round(state.score / 100);
+      const accuracy = Math.round((correctCount / total) * 100);
+
+      document.getElementById('res-score').textContent = `${correctCount}/${total}`;
+      document.getElementById('res-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('res-streak').textContent = state.bestStreak;
+
+      if (accuracy >= 70) {
+        AudioEngine.fanfare();
+        launchConfetti();
+      }
+    }
+
+    function toggleTimerMode() {
+      state.timerEnabled = document.getElementById('timer-toggle').checked;
+      const pill = document.getElementById('timer-pill');
+      if (state.timerEnabled) {
+        pill.classList.remove('hidden');
+        pill.classList.add('flex');
+        if (!state.answeredCurrent) startTimer();
+      } else {
+        pill.classList.add('hidden');
+        pill.classList.remove('flex');
+        stopTimer();
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timeLeft = 15;
+      document.getElementById('timer-seconds').textContent = state.timeLeft;
+      state.timerInterval = setInterval(() => {
+        state.timeLeft--;
+        document.getElementById('timer-seconds').textContent = state.timeLeft;
+        if (state.timeLeft <= 0) {
+          stopTimer();
+          handleOptionSelect(-1); // Time's up
+          showToast("Time's up!", 'error');
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    // =========================================================================
+    // 7. HIGH-RESOLUTION QUIZ IMAGE / SOCIAL CARD GENERATOR (HTML5 CANVAS)
+    // =========================================================================
+    const CARD_THEMES = {
+      cyber: {
+        bgStart: '#0f172a',
+        bgMid: '#1e1b4b',
+        bgEnd: '#311042',
+        accent: '#818cf8',
+        accent2: '#e879f9',
+        cardBg: 'rgba(15, 23, 42, 0.72)',
+        cardBorder: 'rgba(129, 140, 248, 0.35)',
+        textPrimary: '#ffffff',
+        textSecondary: '#cbd5e1',
+        optionBg: 'rgba(30, 41, 59, 0.85)',
+        optionBorder: 'rgba(148, 163, 184, 0.25)',
+        correctBg: 'rgba(16, 185, 129, 0.25)',
+        correctBorder: '#10b981',
+        badgeBg: '#6366f1',
+        badgeText: '#ffffff'
+      },
+      sunset: {
+        bgStart: '#4c0519',
+        bgMid: '#881337',
+        bgEnd: '#9a3412',
+        accent: '#fb7185',
+        accent2: '#fbbf24',
+        cardBg: 'rgba(24, 10, 18, 0.68)',
+        cardBorder: 'rgba(251, 113, 133, 0.4)',
+        textPrimary: '#ffffff',
+        textSecondary: '#ffe4e6',
+        optionBg: 'rgba(45, 16, 28, 0.82)',
+        optionBorder: 'rgba(253, 164, 175, 0.28)',
+        correctBg: 'rgba(251, 191, 36, 0.28)',
+        correctBorder: '#fbbf24',
+        badgeBg: '#f43f5e',
+        badgeText: '#ffffff'
+      },
+      emerald: {
+        bgStart: '#022c22',
+        bgMid: '#064e3b',
+        bgEnd: '#0f766e',
+        accent: '#34d399',
+        accent2: '#2dd4bf',
+        cardBg: 'rgba(4, 24, 20, 0.72)',
+        cardBorder: 'rgba(52, 211, 153, 0.38)',
+        textPrimary: '#ffffff',
+        textSecondary: '#d1fae5',
+        optionBg: 'rgba(6, 40, 32, 0.85)',
+        optionBorder: 'rgba(110, 231, 183, 0.25)',
+        correctBg: 'rgba(52, 211, 153, 0.28)',
+        correctBorder: '#34d399',
+        badgeBg: '#10b981',
+        badgeText: '#022c22'
+      },
+      editorial: {
+        bgStart: '#f8fafc',
+        bgMid: '#f1f5f9',
+        bgEnd: '#e2e8f0',
+        accent: '#4f46e5',
+        accent2: '#0ea5e9',
+        cardBg: '#ffffff',
+        cardBorder: '#cbd5e1',
+        textPrimary: '#0f172a',
+        textSecondary: '#475569',
+        optionBg: '#f8fafc',
+        optionBorder: '#cbd5e1',
+        correctBg: '#dcfce7',
+        correctBorder: '#16a34a',
+        badgeBg: '#4f46e5',
+        badgeText: '#ffffff'
+      },
+      royal: {
+        bgStart: '#09090b',
+        bgMid: '#18181b',
+        bgEnd: '#272012',
+        accent: '#f59e0b',
+        accent2: '#fde047',
+        cardBg: 'rgba(18, 18, 22, 0.88)',
+        cardBorder: 'rgba(245, 158, 11, 0.48)',
+        textPrimary: '#fefce8',
+        textSecondary: '#d4d4d8',
+        optionBg: 'rgba(28, 28, 34, 0.92)',
+        optionBorder: 'rgba(245, 158, 11, 0.25)',
+        correctBg: 'rgba(245, 158, 11, 0.26)',
+        correctBorder: '#f59e0b',
+        badgeBg: '#f59e0b',
+        badgeText: '#09090b'
+      }
+    };
+
+    function populateCardSelect() {
+      const sel = document.getElementById('card-question-select');
+      sel.innerHTML = '';
+      state.questions.forEach((q, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `Slide ${idx + 1}: ${q.question.slice(0, 34)}...`;
+        sel.appendChild(opt);
+      });
+      sel.value = state.cardSlideIndex;
+    }
+
+    function selectCardSlide(idx) {
+      state.cardSlideIndex = idx;
+      renderQuizCardCanvas();
+    }
+
+    function prevCardSlide() {
+      AudioEngine.click();
+      state.cardSlideIndex = (state.cardSlideIndex - 1 + state.questions.length) % state.questions.length;
+      document.getElementById('card-question-select').value = state.cardSlideIndex;
+      renderQuizCardCanvas();
+    }
+
+    function nextCardSlide() {
+      AudioEngine.click();
+      state.cardSlideIndex = (state.cardSlideIndex + 1) % state.questions.length;
+      document.getElementById('card-question-select').value = state.cardSlideIndex;
+      renderQuizCardCanvas();
+    }
+
+    function setCardTheme(themeName) {
+      AudioEngine.click();
+      state.cardTheme = themeName;
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        if (btn.dataset.theme === themeName) {
+          btn.classList.remove('border', 'border-slate-700');
+          btn.classList.add('border-2', 'border-indigo-500');
+        } else {
+          btn.classList.remove('border-2', 'border-indigo-500');
+          btn.classList.add('border', 'border-slate-700');
+        }
+      });
+      renderQuizCardCanvas();
+    }
+
+    function setCardRatio(ratio) {
+      AudioEngine.click();
+      state.cardRatio = ratio;
+      document.querySelectorAll('.ratio-btn').forEach(btn => {
+        if (btn.id === `ratio-${ratio}`) {
+          btn.className = 'ratio-btn py-2 px-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold border border-indigo-400 transition';
+        } else {
+          btn.className = 'ratio-btn py-2 px-2 rounded-xl bg-slate-900 text-slate-300 text-xs font-semibold border border-slate-700 hover:border-slate-500 transition';
+        }
+      });
+      renderQuizCardCanvas();
+    }
+
+    function renderQuizCardCanvas(overrideIndex = null) {
+      const canvas = document.getElementById('quiz-card-canvas');
+      const ctx = canvas.getContext('2d');
+      const qIdx = overrideIndex !== null ? overrideIndex : state.cardSlideIndex;
+      const q = state.questions[qIdx] || state.questions[0];
+      const theme = CARD_THEMES[state.cardTheme];
+
+      // Determine Resolution
+      let width = 1080;
+      let height = 1080;
+      if (state.cardRatio === '9:16') {
+        width = 1080;
+        height = 1920;
+      } else if (state.cardRatio === '16:9') {
+        width = 1920;
+        height = 1080;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+      document.getElementById('canvas-dimensions-label').textContent =
+        `Resolution: ${width} × ${height} px (HD PNG)`;
+
+      // 1. Background Gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, theme.bgStart);
+      bgGrad.addColorStop(0.5, theme.bgMid);
+      bgGrad.addColorStop(1, theme.bgEnd);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Decorative Ambient Glow Circles
+      ctx.save();
+      const glow1 = ctx.createRadialGradient(width * 0.15, height * 0.15, 10, width * 0.15, height * 0.15, width * 0.45);
+      glow1.addColorStop(0, theme.accent + '33');
+      glow1.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow1;
+      ctx.fillRect(0, 0, width, height);
+
+      const glow2 = ctx.createRadialGradient(width * 0.85, height * 0.85, 10, width * 0.85, height * 0.85, width * 0.45);
+      glow2.addColorStop(0, theme.accent2 + '2B');
+      glow2.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow2;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+
+      // 2. Main Glass Container Card
+      const pad = state.cardRatio === '16:9' ? 75 : 70;
+      const cardX = pad;
+      const cardY = pad;
+      const cardW = width - pad * 2;
+      const cardH = height - pad * 2;
+
+      drawRoundRect(ctx, cardX, cardY, cardW, cardH, 44);
+      ctx.fillStyle = theme.cardBg;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = theme.cardBorder;
+      ctx.stroke();
+
+      const innerPad = 64;
+      const contentX = cardX + innerPad;
+      const contentW = cardW - innerPad * 2;
+      let cursorY = cardY + innerPad;
+
+      // 3. Top Header Pill (Quiz Title + Slide Counter)
+      ctx.font = '700 26px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+      const pillText = `${state.quizTitle.toUpperCase()}  •  Q${qIdx + 1}/${state.questions.length}`;
+      const pillMetrics = ctx.measureText(pillText);
+      const pillW = Math.min(contentW, pillMetrics.width + 52);
+      const pillH = 54;
+
+      drawRoundRect(ctx, contentX, cursorY, pillW, pillH, 27);
+      ctx.fillStyle = theme.badgeBg;
+      ctx.fill();
+
+      ctx.fillStyle = theme.badgeText;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pillText, contentX + 26, cursorY + pillH / 2, contentW - 52);
+
+      cursorY += pillH + (state.cardRatio === '9:16' ? 70 : 44);
+
+      // 4. Question Heading (Wrapped)
+      const qFontSize = state.cardRatio === '16:9' ? 46 : (state.cardRatio === '9:16' ? 54 : 46);
+      ctx.font = `700 ${qFontSize}px "Space Grotesk", "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
+      ctx.fillStyle = theme.textPrimary;
+      ctx.textBaseline = 'top';
+
+      const qLineHeight = qFontSize * 1.32;
+      cursorY = wrapCanvasText(ctx, q.question, contentX, cursorY, contentW, qLineHeight);
+      cursorY += (state.cardRatio === '9:16' ? 60 : 38);
+
+      // 5. Options Layout (2x2 Grid for 16:9, Single Column for 1:1 & 9:16)
+      const showAnswer = document.getElementById('card-show-answer')?.checked ?? true;
+      const showExplanation = document.getElementById('card-show-explanation')?.checked ?? true;
+      const badges = (q.optionEmojis && q.optionEmojis.length === 4) ? q.optionEmojis : ['A', 'B', 'C', 'D'];
+      const isWide = state.cardRatio === '16:9';
+      const optHeight = state.cardRatio === '9:16' ? 124 : 96;
+      const optGap = state.cardRatio === '9:16' ? 28 : 22;
+
+      q.options.slice(0, 4).forEach((opt, idx) => {
+        const isCorrect = showAnswer && idx === q.correctIndex;
+        let ox = contentX;
+        let oy = cursorY;
+        let ow = contentW;
+
+        if (isWide) {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          ow = (contentW - 28) / 2;
+          ox = contentX + col * (ow + 28);
+          oy = cursorY + row * (optHeight + optGap);
+        } else {
+          oy = cursorY + idx * (optHeight + optGap);
+        }
+
+        // Option Box
+        drawRoundRect(ctx, ox, oy, ow, optHeight, 24);
+        ctx.fillStyle = isCorrect ? theme.correctBg : theme.optionBg;
+        ctx.fill();
+        ctx.lineWidth = isCorrect ? 4 : 2;
+        ctx.strokeStyle = isCorrect ? theme.correctBorder : theme.optionBorder;
+        ctx.stroke();
+
+        // Option Emoji / Letter Badge
+        const badgeSize = 56;
+        const badgeX = ox + 22;
+        const badgeY = oy + (optHeight - badgeSize) / 2;
+        drawRoundRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 16);
+        ctx.fillStyle = isCorrect ? theme.correctBorder : theme.badgeBg;
+        ctx.fill();
+
+        ctx.font = '700 28px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+        ctx.fillStyle = isCorrect ? '#ffffff' : theme.badgeText;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badges[idx], badgeX + badgeSize / 2, badgeY + badgeSize / 2);
+
+        // Option Text
+        ctx.textAlign = 'left';
+        ctx.font = '600 30px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+        ctx.fillStyle = theme.textPrimary;
+        const maxTextW = ow - badgeSize - (isCorrect ? 110 : 64);
+        ctx.fillText(opt, badgeX + badgeSize + 22, oy + optHeight / 2, maxTextW);
+
+        // Checkmark if highlighted
+        if (isCorrect) {
+          ctx.font = '700 32px sans-serif';
+          ctx.fillStyle = theme.correctBorder;
+          ctx.textAlign = 'right';
+          ctx.fillText('✓', ox + ow - 26, oy + optHeight / 2);
+          ctx.textAlign = 'left';
+        }
+      });
+
+      // Advance cursor below options
+      const rowsCount = isWide ? 2 : 4;
+      cursorY += rowsCount * (optHeight + optGap) + 16;
+
+      // 6. Optional Explanation Callout Box
+      if (showExplanation && q.explanation && q.explanation.trim().length > 0) {
+        const expBoxH = state.cardRatio === '9:16' ? 170 : 110;
+        if (cursorY + expBoxH < cardY + cardH - 95) {
+          drawRoundRect(ctx, contentX, cursorY, contentW, expBoxH, 22);
+          ctx.fillStyle = theme.optionBg;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = theme.accent + '66';
+          ctx.stroke();
+
+          ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+          ctx.fillStyle = theme.textSecondary;
+          ctx.textBaseline = 'top';
+          wrapCanvasText(ctx, `💡 ${q.explanation}`, contentX + 26, cursorY + 22, contentW - 52, 32);
+        }
+      }
+      // 7. Footer Watermark & CTA Prompt
+      const footerY = cardY + cardH - 54;
+      const watermarkInput = document.getElementById('card-watermark');
+      const watermark = (watermarkInput ? watermarkInput.value.trim() : '') || '@QuizForgeStudio';
+      const ctaText = state.footerPrompt || 'Answer With Emoji\'s ✅';
+
+      ctx.font = '600 25px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+      ctx.fillStyle = theme.textSecondary;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText(watermark, contentX, footerY, contentW * 0.36);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = theme.accent;
+      ctx.fillText(ctaText, contentX + contentW, footerY, contentW * 0.6);
+      ctx.textAlign = 'left';
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      let currentY = y;
+
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && n > 0) {
+          ctx.fillText(line.trim(), x, currentY);
+          line = words[n] + ' ';
+          currentY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line.trim(), x, currentY);
+      return currentY + lineHeight;
+    }
+
+    function downloadCurrentCard() {
+      AudioEngine.correct();
+      const canvas = document.getElementById('quiz-card-canvas');
+      const link = document.createElement('a');
+      link.download = `quiz-slide-${state.cardSlideIndex + 1}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast(`Downloaded Slide ${state.cardSlideIndex + 1} (PNG)`, 'success');
+    }
+
+    async function shareCurrentCard() {
+      AudioEngine.click();
+      const canvas = document.getElementById('quiz-card-canvas');
+      const q = state.questions[state.cardSlideIndex] || state.questions[0];
+      const shareText = formatReadyToPublishText(q);
+
+      try {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        const file = new File([blob], `quiz-slide-${state.cardSlideIndex + 1}.png`, { type: 'image/png' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: state.quizTitle,
+            text: shareText,
+            files: [file]
+          });
+          showToast('Quiz card shared!', 'success');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+
+      copyPublishPost();
+      showToast('Direct file share unavailable—copied ready-to-publish post text!', 'info');
+    }
+
+    function formatReadyToPublishText(q) {
+      const badges = (q.optionEmojis && q.optionEmojis.length === 4) ? q.optionEmojis : ['❤️', '🙏', '👍', '😮'];
+      const optLines = q.options.slice(0, 4).map((opt, i) => `${badges[i]} ${opt}`).join('\n');
+      const footer = state.footerPrompt || "👉🏻 Answer With Emoji's ✅";
+      const watermarkInput = document.getElementById('card-watermark');
+      const handle = watermarkInput ? watermarkInput.value.trim() : '@QuizForgeStudio';
+      return `*🪄Q. ${q.question}*\n\n${optLines}\n\n_________________________________\n*${footer}*${handle ? `\n${handle}` : ''}`;
+    }
+
+    function copyPublishPost() {
+      AudioEngine.click();
+      const q = state.questions[state.cardSlideIndex] || state.questions[0];
+      const formatted = formatReadyToPublishText(q);
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = formatted;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast('Ready-to-publish quiz caption copied!', 'success');
+      } catch (e) {
+        showToast('Unable to copy text automatically', 'error');
+      }
+    }
+
+    function downloadAllCardsBatch() {
+      AudioEngine.fanfare();
+      showToast(`Exporting all ${state.questions.length} slides...`, 'info');
+      state.questions.forEach((_, idx) => {
+        setTimeout(() => {
+          renderQuizCardCanvas(idx);
+          const canvas = document.getElementById('quiz-card-canvas');
+          const link = document.createElement('a');
+          link.download = `quiz-slide-${idx + 1}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          if (idx === state.questions.length - 1) {
+            renderQuizCardCanvas(state.cardSlideIndex);
+            showToast('All quiz cards exported!', 'success');
+          }
+        }, idx * 350);
+      });
+    }
+
+    // =========================================================================
+    // 8. CONFETTI CELEBRATION & TOAST NOTIFICATIONS
+    // =========================================================================
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4'];
+      const particles = Array.from({ length: 95 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 4 + 2.5,
+        vx: (Math.random() - 0.5) * 3,
+        rot: Math.random() * 360,
+        vRot: (Math.random() - 0.5) * 8
+      }));
+
+      let frame = 0;
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 160) {
+          requestAnimationFrame(animate);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animate();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-indigo-500/40 text-slate-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2.5 animate-slide-up ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-rose-400' : 'bg-indigo-400'}"></span>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 9. INITIALIZE ON PAGE LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('raw-quiz-input').value = PRESETS.hindi_emoji.raw;
+      parseAndSync(false);
+    });
+  </script>
+</body>
+</html>
