@@ -1663,7 +1663,7 @@ Explanation: Mitochondria convert nutrients into usable cellular energy (ATP).`
       // 7. Footer Watermark & CTA Prompt
       const footerY = cardY + cardH - 54;
       const watermarkInput = document.getElementById('card-watermark');
-      const watermark = (watermarkInput ? watermarkInput.value.trim() : '') || '@QuizMasterDaily';
+      const watermark = (watermarkInput ? watermarkInput.value.trim() : '') || 'https://wonderquestquizzes.netlify.app';
       const ctaText = state.footerPrompt || 'Answer With Emoji\'s ✅';
 
       ctx.font = '600 25px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
@@ -1750,7 +1750,7 @@ Explanation: Mitochondria convert nutrients into usable cellular energy (ATP).`
       const optLines = q.options.slice(0, 4).map((opt, i) => `${badges[i]} ${opt}`).join('\n');
       const footer = state.footerPrompt || "👉🏻 Answer With Emoji's ✅";
       const watermarkInput = document.getElementById('card-watermark');
-      const handle = watermarkInput ? watermarkInput.value.trim() : '@QuizForgeStudio';
+      const handle = watermarkInput ? watermarkInput.value.trim() : 'https://wonderquestquizzes.netlify.app';
       return `*🪄Q. ${q.question}*\n\n${optLines}\n\n_________________________________\n*${footer}*${handle ? `\n${handle}` : ''}`;
     }
 
